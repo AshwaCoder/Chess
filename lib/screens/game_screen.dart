@@ -376,11 +376,11 @@ class _GameScreenState extends State<GameScreen> {
     SoundService.instance.play(ChessSound.gameEnd);
 
     // Build clean PGN with headers.
-    _game.set_header('Event', _modeLabel());
-    _game.set_header('Date', _dateString(DateTime.now()));
-    _game.set_header('White', widget.whiteName);
-    _game.set_header('Black', widget.blackName);
-    _game.set_header('Result', result);
+    _game.set_header(['Event', _modeLabel()]);
+    _game.set_header(['Date', _dateString(DateTime.now())]);
+    _game.set_header(['White', widget.whiteName]);
+    _game.set_header(['Black', widget.blackName]);
+    _game.set_header(['Result', result]);
 
     final record = GameRecord(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
