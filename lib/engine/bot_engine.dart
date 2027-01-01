@@ -25,6 +25,10 @@ class _SearchRequest {
   final int maxThinkMs;
   final double blunderChance;
   final int topMovePool;
+  final int maxPoolLossCp;
+  final int evalNoiseCp;
+  final double temperature;
+  final String styleName;
   final bool useOpeningBook;
   final bool useQuiescence;
   final int seed;
@@ -35,6 +39,10 @@ class _SearchRequest {
     required this.maxThinkMs,
     required this.blunderChance,
     required this.topMovePool,
+    required this.maxPoolLossCp,
+    required this.evalNoiseCp,
+    required this.temperature,
+    required this.styleName,
     required this.useOpeningBook,
     required this.useQuiescence,
     required this.seed,
