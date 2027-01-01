@@ -85,12 +85,51 @@ void main() {
         seed: 7,
       );
       expect(best, isNotNull);
-      expect([
-        'e2e4',
-        'd2d4',
-        'g1f3',
-        'c2c4',
-      ], contains('${best!.from}${best.to}'));
+      expect(
+        BotEngine
+            .openingBook['rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq'],
+        contains('${best!.from}${best.to}'),
+      );
+    });
+
+    test('every opening book entry contains valid legal moves', () {
+      BotEngine.openingBook.forEach((key, uciList) {
+        final fen = '$key - 0 1';
+        final game = ch.Chess.fromFEN(fen);
+        final legal = game
+            .generate_moves()
+            .map((m) => '${m.fromAlgebraic}${m.toAlgebraic}')
+            .toSet();
+        for (final uci in uciList) {
+          expect(
+            legal,
+            contains(uci),
+            reason: 'Illegal book move $uci for FEN $fen',
+          );
+        }
+      });
+    });
+
+    test('varies moves across different seeds instead of repeating', () {
+      const fen =
+          'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3';
+      final chosen = <String>{};
+      for (int seed = 1; seed <= 25; seed++) {
+        final move = BotEngine.getBestMoveSync(
+          fen: fen,
+          depth: 2,
+          topMovePool: 5,
+          maxPoolLossCp: 90,
+          evalNoiseCp: 24,
+          temperature: 52,
+          styleName: 'aggressive',
+          useOpeningBook: false,
+          seed: seed * 1337,
+        );
+        expect(move, isNotNull);
+        chosen.add('${move!.from}${move.to}');
+      }
+      expect(chosen.length, greaterThanOrEqualTo(2));
     });
   });
 }

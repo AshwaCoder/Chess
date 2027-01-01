@@ -430,6 +430,10 @@ class _GameScreenState extends State<GameScreen> {
       maxThinkMs: bot.maxThinkMs,
       blunderChance: bot.blunderChance,
       topMovePool: bot.topMovePool,
+      maxPoolLossCp: bot.maxPoolLossCp,
+      evalNoiseCp: bot.evalNoiseCp,
+      temperature: bot.temperature,
+      styleName: bot.style.name,
       useOpeningBook: bot.useOpeningBook,
       useQuiescence: bot.useQuiescence,
     );
