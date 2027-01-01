@@ -94,6 +94,7 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget> {
     if (hasPromotion) {
       final moverColor = widget.game.turn == ch.Color.WHITE ? 'w' : 'b';
       promotion = await _showPromotionDialog(moverColor);
+      if (!mounted) return;
       if (promotion == null) {
         _clearSelection();
         return;
