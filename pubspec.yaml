@@ -1,21 +1,26 @@
 name: offline_chess_app
-description: "A Chess.com style offline chess app with bots and local pass-and-play."
+description: "A Chess.com-style offline chess app with smart bots, Pass & Play, and LAN/Hotspot P2P."
 publish_to: 'none'
-version: 1.0.0+1
+version: 2.0.0+2
 
 environment:
-  sdk: '>=3.0.0 <4.0.0'
+  sdk: '>=3.2.0 <4.0.0'
 
 dependencies:
   flutter:
     sdk: flutter
-  flutter_chess_board: ^1.0.1
-  chess: ^0.7.0
+  chess: ^0.8.1
+  flutter_svg: ^2.0.17
+  qr_flutter: ^4.1.0
+  shared_preferences: ^2.3.5
+  audioplayers: ^6.1.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^3.0.0
+  flutter_lints: ^5.0.0
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/sounds/

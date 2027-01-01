@@ -1,121 +1,48 @@
 import 'package:flutter/material.dart';
-import 'game_screen.dart';
 
-void main() {
-  runApp(const ChessApp());
+import 'screens/home_screen.dart';
+import 'services/settings_service.dart';
+import 'services/sound_service.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final settingsService = SettingsService();
+  await settingsService.init();
+  SoundService.instance.soundEnabled = settingsService.settings.soundEnabled;
+  SoundService.instance.hapticsEnabled =
+      settingsService.settings.hapticsEnabled;
+  runApp(ChessApp(settingsService: settingsService));
 }
 
 class ChessApp extends StatelessWidget {
-  const ChessApp({super.key});
+  final SettingsService settingsService;
+
+  const ChessApp({super.key, required this.settingsService});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Chess Offline',
+      title: 'Offline Chess',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: const Color(0xFF312E2B),
+      theme: ThemeData.dark(useMaterial3: true).copyWith(
+        colorScheme:
+            ColorScheme.fromSeed(
+              seedColor: const Color(0xFF81B64C),
+              brightness: Brightness.dark,
+            ).copyWith(
+              primary: const Color(0xFF81B64C),
+              secondary: const Color(0xFF81B64C),
+              surface: const Color(0xFF272522),
+            ),
+        scaffoldBackgroundColor: const Color(0xFF302E2B),
         cardColor: const Color(0xFF272522),
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF272522),
+          backgroundColor: Color(0xFF262421),
+          foregroundColor: Colors.white,
           elevation: 0,
         ),
       ),
-      home: const MainMenuScreen(),
-    );
-  }
-}
-
-class MainMenuScreen extends StatelessWidget {
-  const MainMenuScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(centerTitle: true, title: const Text('Offline Chess')),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.shield, size: 80, color: Color(0xFF81B64C)),
-              const SizedBox(height: 20),
-              const Text(
-                'Play Chess',
-                style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 40),
-              _MenuButton(
-                title: 'Pass & Play (Local)',
-                subtitle: 'Two players on one device',
-                icon: Icons.people,
-                color: const Color(0xFF81B64C),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const GameScreen(isVsBot: false),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              _MenuButton(
-                title: 'Play vs Bot',
-                subtitle: 'Challenge offline AI',
-                icon: Icons.smart_toy,
-                color: const Color(0xFF45753C),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const GameScreen(isVsBot: true, botDepth: 2),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MenuButton extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _MenuButton({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ElevatedButton(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: color,
-        padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-      onPressed: onTap,
-      child: Row(
-        children: [
-          Icon(icon, size: 36, color: Colors.white),
-          const SizedBox(width: 16),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
-              Text(subtitle, style: const TextStyle(fontSize: 13, color: Colors.white70)),
-            ],
-          ),
-        ],
-      ),
+      home: HomeScreen(settingsService: settingsService),
     );
   }
 }

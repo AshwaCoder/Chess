@@ -21,17 +21,46 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.19.x'
           channel: 'stable'
+          cache: true
 
       - name: Recreate Android Project Scaffold
         run: |
           flutter create . --project-name offline_chess_app --org com.offlinechess.app --platforms=android
+          # Remove default template widget test if generated
+          rm -f test/widget_test.dart
+
+      - name: Configure Android Manifest for Offline LAN/Hotspot P2P
+        run: |
+          python3 - <<'EOF'
+          path = "android/app/src/main/AndroidManifest.xml"
+          with open(path, "r") as f:
+              text = f.read()
+
+          perms = (
+              '    <uses-permission android:name="android.permission.INTERNET"/>\n'
+              '    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n'
+              '    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>\n'
+              '    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>\n'
+          )
+          if "android.permission.INTERNET" not in text:
+              text = text.replace("<application", perms + "    <application", 1)
+
+          text = text.replace('android:label="offline_chess_app"', 'android:label="Offline Chess"')
+          with open(path, "w") as f:
+              f.write(text)
+          EOF
 
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build APK
+      - name: Analyze code
+        run: flutter analyze
+
+      - name: Run tests
+        run: flutter test
+
+      - name: Build Release APK
         run: flutter build apk --release
 
       - name: Upload APK Artifact
