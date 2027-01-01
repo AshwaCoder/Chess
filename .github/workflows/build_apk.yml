@@ -71,7 +71,18 @@ jobs:
           }
 
       - name: Run tests
-        run: flutter test
+        run: |
+          set -o pipefail
+          flutter test -r expanded 2>&1 | tee /tmp/test.txt || {
+            echo '### flutter test output' >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 120 /tmp/test.txt >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            while IFS= read -r line; do
+              echo "::error::$line"
+            done < <(grep -E '\[E\]|Expected:|Actual:|Exception|Some tests failed' /tmp/test.txt | head -n 10)
+            exit 1
+          }
 
       - name: Build Release APK
         run: flutter build apk --release

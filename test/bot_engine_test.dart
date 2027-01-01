@@ -24,7 +24,7 @@ void main() {
       mate.move('f3');
       mate.move('e5');
       mate.move('g4');
-      mate.move('Qh4');
+      mate.move('Qh4#');
       expect(mate.in_checkmate, isTrue);
       expect(BotEngine.evaluateBoard(mate), equals(-BotEngine.mateScore));
 
@@ -37,8 +37,8 @@ void main() {
 
   group('BotEngine search', () {
     test('finds mate in 1 for White', () {
-      // Black king trapped on h8, White queen can mate on f8 or g7.
-      const fen = '7k/6pp/5N2/8/8/8/8/5Q1K w - - 0 1';
+      // Black king trapped on h8, White queen on e1 delivers Qe8# (unblocked by Nf6).
+      const fen = '7k/6pp/5N2/8/8/8/8/4Q2K w - - 0 1';
       final best = BotEngine.getBestMoveSync(fen: fen, depth: 2);
       expect(best, isNotNull);
       final testGame = ch.Chess.fromFEN(fen);
