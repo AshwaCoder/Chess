@@ -1014,10 +1014,7 @@ class BotEngine {
     }
 
     final tacticalMoves = _orderMoves(
-      game
-          .generate_moves()
-          .where((m) => m.captured != null || m.promotion != null)
-          .toList(),
+      game.generate_moves().where((m) => m.captured != null).toList(),
     );
 
     for (final move in tacticalMoves) {
