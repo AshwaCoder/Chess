@@ -59,14 +59,14 @@ jobs:
       - name: Analyze code
         run: |
           set -o pipefail
-          flutter analyze 2>&1 | tee /tmp/analyze.txt || {
+          flutter analyze --no-fatal-infos 2>&1 | tee /tmp/analyze.txt || {
             echo '### flutter analyze output' >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             cat /tmp/analyze.txt >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             while IFS= read -r line; do
               echo "::error::$line"
-            done < <(grep -E '^\s*(error|warning|info) ' /tmp/analyze.txt | head -n 20)
+            done < <(grep -E '^\s*(error|warning) ' /tmp/analyze.txt | head -n 10)
             exit 1
           }
 

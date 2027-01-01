@@ -278,7 +278,7 @@ class _GameReplayScreenState extends State<GameReplayScreen> {
                 interactive: false,
                 lastMoveFrom: last.$1,
                 lastMoveTo: last.$2,
-                onMove: (_, _, _) {},
+                onMove: (from, to, promo) {},
               ),
             ),
             const SizedBox(height: 10),
