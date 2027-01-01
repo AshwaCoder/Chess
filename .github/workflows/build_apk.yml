@@ -7,6 +7,9 @@ on:
     branches: [ "main", "master" ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -92,3 +95,18 @@ jobs:
         with:
           name: chess-app-release
           path: build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Publish Latest GitHub Release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk OfflineChess.apk
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest OfflineChess.apk --clobber
+          else
+            gh release create latest OfflineChess.apk \
+              --title "Offline Chess (latest)" \
+              --notes "Latest Android APK build from main. Direct download: OfflineChess.apk" \
+              --latest
+          fi
