@@ -25,6 +25,10 @@ class _SearchRequest {
   final int maxThinkMs;
   final double blunderChance;
   final int topMovePool;
+  final int maxPoolLossCp;
+  final int evalNoiseCp;
+  final double temperature;
+  final String styleName;
   final bool useOpeningBook;
   final bool useQuiescence;
   final int seed;
@@ -35,6 +39,10 @@ class _SearchRequest {
     required this.maxThinkMs,
     required this.blunderChance,
     required this.topMovePool,
+    required this.maxPoolLossCp,
+    required this.evalNoiseCp,
+    required this.temperature,
+    required this.styleName,
     required this.useOpeningBook,
     required this.useQuiescence,
     required this.seed,
@@ -524,13 +532,17 @@ class BotEngine {
     -50,
   ];
 
-  // Compact opening book keyed by "<board> <turn> <castling>".
-  static const Map<String, List<String>> _openingBook = {
+  // Rich opening book keyed by "<board> <turn> <castling>".
+  static const Map<String, List<String>> openingBook = {
+    // Starting position — varied first moves!
     'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq': [
       'e2e4',
       'd2d4',
       'g1f3',
       'c2c4',
+      'g2g3',
+      'b2b3',
+      'f2f4',
     ],
     // Responses to 1.e4
     'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq': [
@@ -538,71 +550,239 @@ class BotEngine {
       'c7c5',
       'e7e6',
       'c7c6',
+      'd7d5',
+      'd7d6',
+      'g7g6',
     ],
     // Responses to 1.d4
     'rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq': [
       'd7d5',
       'g8f6',
       'e7e6',
+      'f7f5',
+      'g7g6',
     ],
     // Responses to 1.Nf3
     'rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq': [
       'd7d5',
       'g8f6',
       'c7c5',
+      'g7g6',
     ],
-    // Responses to 1.c4
+    // Responses to 1.c4 (English)
     'rnbqkbnr/pppppppp/8/8/2P5/8/PP1PPPPP/RNBQKBNR b KQkq': [
       'e7e5',
       'c7c5',
       'g8f6',
+      'e7e6',
+    ],
+    // Responses to 1.g3 / 1.b3 / 1.f4
+    'rnbqkbnr/pppppppp/8/8/8/6P1/PPPPPP1P/RNBQKBNR b KQkq': [
+      'd7d5',
+      'e7e5',
+      'g8f6',
+      'c7c5',
+    ],
+    'rnbqkbnr/pppppppp/8/8/8/1P6/P1PPPPPP/RNBQKBNR b KQkq': [
+      'e7e5',
+      'd7d5',
+      'g8f6',
+    ],
+    'rnbqkbnr/pppppppp/8/8/5P2/8/PPPPP1PP/RNBQKBNR b KQkq': [
+      'd7d5',
+      'g8f6',
+      'e7e5',
     ],
     // 1.e4 e5
-    'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq': ['g1f3', 'f1c4'],
+    'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq': [
+      'g1f3',
+      'f1c4',
+      'b1c3',
+      'f2f4',
+      'd2d4',
+    ],
     'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq': [
       'b8c6',
       'g8f6',
+      'd7d6',
     ],
+    'rnbqkbnr/pppp1ppp/8/4p3/2B1P3/8/PPPP1PPP/RNBQK1NR b KQkq': [
+      'g8f6',
+      'f8c5',
+      'b8c6',
+    ],
+    'rnbqkbnr/pppp1ppp/8/4p3/4PP2/8/PPPP2PP/RNBQKBNR b KQkq': [
+      'e5f4',
+      'f8c5',
+      'd7d5',
+    ],
+    // 1.e4 e5 2.Nf3 Nc6
     'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq': [
       'f1b5',
       'f1c4',
       'd2d4',
+      'b1c3',
     ],
+    // Italian Game
     'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq': [
       'f8c5',
       'g8f6',
+      'f8e7',
     ],
+    'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq': [
+      'c2c3',
+      'd2d3',
+      'e1g1',
+      'b2b4',
+      'b1c3',
+    ],
+    'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq': [
+      'd2d3',
+      'f3g5',
+      'd2d4',
+      'e1g1',
+    ],
+    // Ruy Lopez
     'r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq': [
       'a7a6',
       'g8f6',
+      'f8c5',
+      'd7d6',
     ],
-    // 1.e4 c5 (Sicilian)
-    'rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq': ['g1f3', 'b1c3'],
+    'r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq': [
+      'b5a4',
+      'b5c6',
+    ],
+    // Scotch Game
+    'r1bqkbnr/pppp1ppp/2n5/4p3/3PP3/5N2/PPP2PPP/RNBQKB1R b KQkq': [
+      'e5d4',
+      'd7d6',
+    ],
+    // Sicilian (1.e4 c5)
+    'rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq': [
+      'g1f3',
+      'b1c3',
+      'c2c3',
+      'd2d4',
+    ],
     'rnbqkbnr/pp1ppppp/8/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq': [
       'd7d6',
       'b8c6',
       'e7e6',
+      'g7g6',
     ],
-    // 1.e4 c6 (Caro-Kann)
-    'rnbqkbnr/pp1ppppp/2p5/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq': ['d2d4', 'b1c3'],
+    'rnbqkbnr/pp1ppppp/8/2p5/4P3/2P5/PP1P1PPP/RNBQKBNR b KQkq': [
+      'g8f6',
+      'd7d5',
+      'e7e6',
+    ],
+    'rnbqkbnr/pp1ppppp/8/2p5/4P3/2N5/PPPP1PPP/R1BQKBNR b KQkq': [
+      'b8c6',
+      'e7e6',
+      'd7d6',
+      'g7g6',
+    ],
+    'rnbqkbnr/pp2pppp/3p4/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq': [
+      'd2d4',
+      'f1b5',
+      'c2c3',
+    ],
+    'r1bqkbnr/pp1ppppp/2n5/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq': [
+      'd2d4',
+      'f1b5',
+      'c2c3',
+    ],
+    // Caro-Kann (1.e4 c6)
+    'rnbqkbnr/pp1ppppp/2p5/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq': [
+      'd2d4',
+      'b1c3',
+      'g1f3',
+      'c2c4',
+    ],
     'rnbqkbnr/pp1ppppp/2p5/8/3PP3/8/PPP2PPP/RNBQKBNR b KQkq': ['d7d5'],
-    // 1.e4 e6 (French)
-    'rnbqkbnr/pppp1ppp/4p3/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq': ['d2d4'],
+    'rnbqkbnr/pp2pppp/2p5/3p4/3PP3/8/PPP2PPP/RNBQKBNR w KQkq': [
+      'b1c3',
+      'e4e5',
+      'e4d5',
+      'b1d2',
+    ],
+    // French (1.e4 e6)
+    'rnbqkbnr/pppp1ppp/4p3/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq': [
+      'd2d4',
+      'g1f3',
+      'b1c3',
+      'd2d3',
+    ],
     'rnbqkbnr/pppp1ppp/4p3/8/3PP3/8/PPP2PPP/RNBQKBNR b KQkq': ['d7d5'],
-    // 1.d4 d5 (Queen's Gambit / London)
+    'rnbqkbnr/ppp2ppp/4p3/3p4/3PP3/8/PPP2PPP/RNBQKBNR w KQkq': [
+      'b1c3',
+      'e4e5',
+      'e4d5',
+      'b1d2',
+    ],
+    // Scandinavian (1.e4 d5)
+    'rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq': ['e4d5', 'b1c3'],
+    'rnbqkbnr/ppp1pppp/8/3P4/8/8/PPPP1PPP/RNBQKBNR b KQkq': ['d8d5', 'g8f6'],
+    // Modern / Pirc
+    'rnbqkbnr/ppp1pppp/3p4/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq': [
+      'd2d4',
+      'g1f3',
+      'b1c3',
+    ],
+    'rnbqkbnr/pppppp1p/6p1/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq': [
+      'd2d4',
+      'g1f3',
+      'b1c3',
+    ],
+    // Queen's Gambit / London (1.d4 d5)
     'rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq': [
       'c2c4',
       'g1f3',
       'c1f4',
+      'b1c3',
     ],
-    'rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq': ['e7e6', 'c7c6'],
+    'rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq': [
+      'e7e6',
+      'c7c6',
+      'd5c4',
+      'g8f6',
+    ],
+    'rnbqkbnr/ppp1pppp/8/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR b KQkq': [
+      'g8f6',
+      'c7c5',
+      'e7e6',
+      'c7c6',
+    ],
     // 1.d4 Nf6
     'rnbqkb1r/pppppppp/5n2/8/3P4/8/PPP1PPPP/RNBQKBNR w KQkq': [
       'c2c4',
       'g1f3',
       'c1f4',
+      'c1g5',
     ],
-    'rnbqkb1r/pppppppp/5n2/8/2PP4/8/PP2PPPP/RNBQKBNR b KQkq': ['e7e6', 'g7g6'],
+    'rnbqkb1r/pppppppp/5n2/8/2PP4/8/PP2PPPP/RNBQKBNR b KQkq': [
+      'e7e6',
+      'g7g6',
+      'c7c5',
+      'e7e5',
+    ],
+    'rnbqkb1r/pppp1ppp/4pn2/8/2PP4/8/PP2PPPP/RNBQKBNR w KQkq': [
+      'b1c3',
+      'g1f3',
+      'g2g3',
+    ],
+    'rnbqkb1r/pppppp1p/5np1/8/2PP4/8/PP2PPPP/RNBQKBNR w KQkq': [
+      'b1c3',
+      'g1f3',
+      'g2g3',
+    ],
+    // Dutch (1.d4 f5)
+    'rnbqkbnr/ppppp1pp/8/5p2/3P4/8/PPP1PPPP/RNBQKBNR w KQkq': [
+      'c2c4',
+      'g1f3',
+      'g2g3',
+      'c1f4',
+    ],
   };
 
   /// Evaluate position strictly across all 64 valid squares of `chess.dart`'s 0x88 board.
@@ -710,18 +890,29 @@ class BotEngine {
     int maxThinkMs = 1200,
     double blunderChance = 0.0,
     int topMovePool = 1,
+    int maxPoolLossCp = 0,
+    int evalNoiseCp = 0,
+    double temperature = 0.0,
+    String styleName = 'balanced',
     bool useOpeningBook = true,
     bool useQuiescence = true,
   }) {
+    final seed =
+        DateTime.now().microsecondsSinceEpoch ^
+        Random.secure().nextInt(1 << 30);
     final req = _SearchRequest(
       fen: fen,
       depth: depth,
       maxThinkMs: maxThinkMs,
       blunderChance: blunderChance,
       topMovePool: topMovePool,
+      maxPoolLossCp: maxPoolLossCp,
+      evalNoiseCp: evalNoiseCp,
+      temperature: temperature,
+      styleName: styleName,
       useOpeningBook: useOpeningBook,
       useQuiescence: useQuiescence,
-      seed: DateTime.now().microsecondsSinceEpoch,
+      seed: seed,
     );
     return Isolate.run(() => _searchBestMove(req));
   }
@@ -733,6 +924,10 @@ class BotEngine {
     int maxThinkMs = 1500,
     double blunderChance = 0.0,
     int topMovePool = 1,
+    int maxPoolLossCp = 0,
+    int evalNoiseCp = 0,
+    double temperature = 0.0,
+    String styleName = 'balanced',
     bool useOpeningBook = false,
     bool useQuiescence = true,
     int seed = 42,
@@ -744,6 +939,10 @@ class BotEngine {
         maxThinkMs: maxThinkMs,
         blunderChance: blunderChance,
         topMovePool: topMovePool,
+        maxPoolLossCp: maxPoolLossCp,
+        evalNoiseCp: evalNoiseCp,
+        temperature: temperature,
+        styleName: styleName,
         useOpeningBook: useOpeningBook,
         useQuiescence: useQuiescence,
         seed: seed,
@@ -780,13 +979,109 @@ class BotEngine {
     });
   }
 
-  static String? _lookupBookMove(String fen, Random rng) {
+  static String? _lookupBookMove(String fen, String styleName, Random rng) {
     final parts = fen.split(' ');
     if (parts.length < 3) return null;
     final key = '${parts[0]} ${parts[1]} ${parts[2]}';
-    final candidates = _openingBook[key];
+    final candidates = openingBook[key];
     if (candidates == null || candidates.isEmpty) return null;
-    return candidates[rng.nextInt(candidates.length)];
+
+    // Give each bot style a slightly distinct opening preference while keeping full variety.
+    const aggressiveLines = {
+      'e2e4',
+      'f2f4',
+      'c7c5',
+      'f7f5',
+      'b2b4',
+      'f3g5',
+      'd2d4',
+      'g7g6',
+    };
+    const solidLines = {
+      'd2d4',
+      'g1f3',
+      'c2c4',
+      'c7c6',
+      'e7e6',
+      'd7d5',
+      'c1f4',
+      'e1g1',
+      'd2d3',
+      'c2c3',
+    };
+
+    final weights = <double>[];
+    for (final uci in candidates) {
+      double w = 1.0;
+      if (styleName == 'aggressive' && aggressiveLines.contains(uci)) {
+        w = 2.4;
+      } else if (styleName == 'solid' && solidLines.contains(uci)) {
+        w = 2.3;
+      } else if (styleName == 'tactical' &&
+          (aggressiveLines.contains(uci) || uci == 'g1f3')) {
+        w = 1.8;
+      } else if (styleName == 'beginner') {
+        w = 1.0 + rng.nextDouble() * 1.5;
+      }
+      weights.add(w);
+    }
+
+    final total = weights.fold(0.0, (a, b) => a + b);
+    double r = rng.nextDouble() * total;
+    for (int i = 0; i < candidates.length; i++) {
+      r -= weights[i];
+      if (r <= 0) return candidates[i];
+    }
+    return candidates.last;
+  }
+
+  /// Personality bonus from the **mover's** perspective (in centipawns).
+  static int _styleMoveBonus(ch.Move m, String san, String styleName) {
+    final isCheck = san.contains('+') || san.contains('#');
+    final isCapture = m.captured != null;
+    final isCastle =
+        (m.flags & ch.Chess.BITS_KSIDE_CASTLE) != 0 ||
+        (m.flags & ch.Chess.BITS_QSIDE_CASTLE) != 0;
+    final isCenter = const {
+      'd4',
+      'e4',
+      'd5',
+      'e5',
+      'c4',
+      'c5',
+    }.contains(m.toAlgebraic);
+    final piece = m.piece.name;
+
+    switch (styleName) {
+      case 'aggressive':
+        int b = 0;
+        if (isCheck) b += 28;
+        if (isCapture) b += 14;
+        if (piece == 'q' || piece == 'b' || piece == 'n') b += 8;
+        if (isCenter) b += 6;
+        return b;
+      case 'solid':
+        int b = 0;
+        if (isCastle) b += 34;
+        if (isCenter) b += 14;
+        if (piece == 'n' || piece == 'b') b += 10;
+        if (piece == 'q' && !isCapture) b -= 6;
+        return b;
+      case 'tactical':
+        int b = 0;
+        if (isCheck) b += 20;
+        if (isCapture) b += 10;
+        if (piece == 'n' || piece == 'b') b += 8;
+        if (isCastle) b += 12;
+        return b;
+      case 'beginner':
+        int b = 0;
+        if (isCapture) b += 16;
+        if (isCheck) b += 10;
+        return b;
+      default:
+        return isCastle ? 8 : 0;
+    }
   }
 
   static EngineMove? _searchBestMove(_SearchRequest req) {
@@ -796,9 +1091,9 @@ class BotEngine {
 
     final rng = Random(req.seed);
 
-    // 1. Opening book check for natural, varied openings.
+    // 1. Expanded opening book with personality weighting.
     if (req.useOpeningBook) {
-      final bookUci = _lookupBookMove(req.fen, rng);
+      final bookUci = _lookupBookMove(req.fen, req.styleName, rng);
       if (bookUci != null && bookUci.length >= 4) {
         final from = bookUci.substring(0, 2);
         final to = bookUci.substring(2, 4);
@@ -818,7 +1113,7 @@ class BotEngine {
       }
     }
 
-    // 2. Blunder chance for beginner bots.
+    // 2. Occasional blunder chance for lower-rated bots.
     if (req.blunderChance > 0 && rng.nextDouble() < req.blunderChance) {
       final pick = rawMoves[rng.nextInt(rawMoves.length)];
       final san = game.move_to_san(pick);
@@ -833,15 +1128,22 @@ class BotEngine {
 
     final maximizing = game.turn == ch.Color.WHITE;
     final stopwatch = Stopwatch()..start();
+
+    // Shuffle before ordering so equal-priority moves vary every game.
+    rawMoves.shuffle(rng);
     final orderedRoot = _orderMoves(rawMoves);
+
+    // Use a Multi-PV-safe root window whenever we want realistic variety among top moves.
+    final wantVariety =
+        req.topMovePool > 1 || req.maxPoolLossCp > 0 || req.temperature > 0;
+    final rootMargin = max(req.maxPoolLossCp + 45, 130);
 
     List<_ScoredMove> bestResults = [];
 
     // 3. Iterative deepening from depth 1 up to target depth within time budget.
     for (int currentDepth = 1; currentDepth <= req.depth; currentDepth++) {
       final currentScores = <_ScoredMove>[];
-      int alpha = -infScore;
-      int beta = infScore;
+      int bestRaw = maximizing ? -infScore : infScore;
       bool timedOut = false;
 
       for (final move in orderedRoot) {
@@ -852,7 +1154,17 @@ class BotEngine {
         }
         final san = game.move_to_san(move);
         game.make_move(move);
-        final score = _alphaBeta(
+
+        // Keep root alpha/beta wide enough so candidate pool moves get accurate scores
+        // instead of fail-low clamped upper bounds.
+        final int alpha = wantVariety
+            ? (maximizing ? max(-infScore, bestRaw - rootMargin) : -infScore)
+            : (maximizing ? bestRaw : -infScore);
+        final int beta = wantVariety
+            ? (maximizing ? infScore : min(infScore, bestRaw + rootMargin))
+            : (maximizing ? infScore : bestRaw);
+
+        final rawScore = _alphaBeta(
           game,
           depth: currentDepth - 1,
           ply: 1,
@@ -865,12 +1177,12 @@ class BotEngine {
         );
         game.undo_move();
 
-        currentScores.add(_ScoredMove(move: move, san: san, score: score));
+        currentScores.add(_ScoredMove(move: move, san: san, score: rawScore));
 
         if (maximizing) {
-          if (score > alpha) alpha = score;
+          if (rawScore > bestRaw) bestRaw = rawScore;
         } else {
-          if (score < beta) beta = score;
+          if (rawScore < bestRaw) bestRaw = rawScore;
         }
       }
 
@@ -882,7 +1194,6 @@ class BotEngine {
         );
         if (!timedOut) {
           bestResults = currentScores;
-          // Reorder root moves by latest search scores for better next-depth pruning.
           orderedRoot
             ..clear()
             ..addAll(bestResults.map((e) => e.move));
@@ -902,11 +1213,12 @@ class BotEngine {
 
     if (bestResults.isEmpty) return null;
 
-    // Pick randomly among top-K slightly close moves for lower-rated human-like bots.
-    final poolSize = min(req.topMovePool, bestResults.length);
-    final chosen = poolSize > 1
-        ? bestResults[rng.nextInt(poolSize)]
-        : bestResults.first;
+    final chosen = _selectMoveWithPersonality(
+      bestResults,
+      maximizing,
+      req,
+      rng,
+    );
 
     return EngineMove(
       from: chosen.move.fromAlgebraic,
@@ -915,6 +1227,65 @@ class BotEngine {
       san: chosen.san,
       scoreCp: chosen.score,
     );
+  }
+
+  static _ScoredMove _selectMoveWithPersonality(
+    List<_ScoredMove> sortedResults,
+    bool maximizing,
+    _SearchRequest req,
+    Random rng,
+  ) {
+    final top = sortedResults.first;
+    // Always play a forced mate immediately regardless of personality/noise.
+    if (top.score.abs() >= mateScore - 20) {
+      return top;
+    }
+
+    // Apply per-bot style bonus and subtle evaluation noise to produce distinct playstyles.
+    final ranked = sortedResults.map((sm) {
+      final rawForMover = maximizing ? sm.score : -sm.score;
+      final styleBonus = _styleMoveBonus(sm.move, sm.san, req.styleName);
+      final noise = req.evalNoiseCp > 0
+          ? ((rng.nextDouble() + rng.nextDouble() - 1.0) * req.evalNoiseCp)
+                .round()
+          : 0;
+      return (item: sm, moverScore: rawForMover + styleBonus + noise);
+    }).toList();
+
+    ranked.sort((a, b) => b.moverScore.compareTo(a.moverScore));
+
+    final bestMoverScore = ranked.first.moverScore;
+    final poolLimit = min(max(1, req.topMovePool), ranked.length);
+
+    // Deterministic mode when no variety parameters are enabled (used by tactical unit tests).
+    if (poolLimit == 1 || (req.maxPoolLossCp <= 0 && req.temperature <= 0)) {
+      return ranked.first.item;
+    }
+
+    final candidates = ranked.take(poolLimit).where((entry) {
+      if (req.maxPoolLossCp <= 0) return true;
+      return (bestMoverScore - entry.moverScore) <= req.maxPoolLossCp;
+    }).toList();
+
+    if (candidates.length <= 1) {
+      return candidates.isEmpty ? ranked.first.item : candidates.first.item;
+    }
+
+    // Softmax weighted pick so stronger moves stay favored while avoiding robotic repetition.
+    if (req.temperature <= 0) {
+      return candidates[rng.nextInt(candidates.length)].item;
+    }
+
+    final weights = candidates
+        .map((c) => exp((c.moverScore - bestMoverScore) / req.temperature))
+        .toList();
+    final total = weights.fold(0.0, (a, b) => a + b);
+    double pick = rng.nextDouble() * total;
+    for (int i = 0; i < candidates.length; i++) {
+      pick -= weights[i];
+      if (pick <= 0) return candidates[i].item;
+    }
+    return candidates.first.item;
   }
 
   static int _alphaBeta(
