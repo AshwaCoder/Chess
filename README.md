@@ -2,6 +2,9 @@
 
 A Chess.com-inspired **100% offline** chess app built with Flutter — no internet, no accounts, no ads.
 
+## Download (Android APK)
+- **[Download OfflineChess.apk (latest)](https://github.com/AshwaCoder/Chess/releases/download/latest/OfflineChess.apk)** — direct one-click download (no GitHub login required).
+
 ## Features
 - **Play vs Computer (6 Offline Bots)**
   - Aarav (400), Maya (800), Kabir (1150), Rohan (1450), Ananya (1750), Vikram (2050)
